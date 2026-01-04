@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { GAME_CONFIG } from '../constants';
 
 export class Player {
-    public mesh: THREE.Mesh;
+    public mesh: THREE.Group;
     public targetPosition: THREE.Vector3;
     private moveDirection: THREE.Vector3 = new THREE.Vector3();
 
@@ -12,12 +13,60 @@ export class Player {
     private indicatorTimer: number = 0;
 
     constructor() {
-        // Player Mesh
-        const geometry = new THREE.SphereGeometry(GAME_CONFIG.PLAYER.RADIUS, 32, 32);
-        const material = new THREE.MeshStandardMaterial({ color: GAME_CONFIG.PLAYER.COLOR });
-        this.mesh = new THREE.Mesh(geometry, material);
+        // Player Container (Group)
+        this.mesh = new THREE.Group();
         this.mesh.position.y = GAME_CONFIG.PLAYER.HEIGHT;
-        this.mesh.castShadow = true;
+
+        // Load OBJ Model and Textures
+        const loader = new OBJLoader();
+        const textureLoader = new THREE.TextureLoader();
+
+        const textures = {
+            map: textureLoader.load('/assets/models/zergling/texture_diffuse.png'),
+            normalMap: textureLoader.load('/assets/models/zergling/texture_normal.png'),
+            metalnessMap: textureLoader.load('/assets/models/zergling/texture_metallic.png'),
+            roughnessMap: textureLoader.load('/assets/models/zergling/texture_roughness.png'),
+            aoMap: textureLoader.load('/assets/models/zergling/texture_pbr.png'),
+        };
+
+        loader.load(
+            '/assets/models/zergling/base.obj',
+            (obj) => {
+                obj.traverse((child) => {
+                    if (child instanceof THREE.Mesh) {
+                        child.castShadow = true;
+                        child.receiveShadow = true;
+
+                        // Apply full PBR texture maps
+                        child.material = new THREE.MeshStandardMaterial({
+                            map: textures.map,
+                            normalMap: textures.normalMap,
+                            metalnessMap: textures.metalnessMap,
+                            roughnessMap: textures.roughnessMap,
+                            aoMap: textures.aoMap,
+                            metalness: 1.0,
+                            roughness: 1.0,
+                            color: 0xffffff,
+                        });
+                    }
+                });
+                // 모델 크기 조정 (필요에 따라)
+                obj.scale.set(0.5, 0.5, 0.5);
+                this.mesh.add(obj);
+            },
+            (xhr) => {
+                console.log(`${(xhr.loaded / xhr.total) * 100}% loaded`);
+            },
+            (error) => {
+                console.error('An error happened while loading the model', error);
+                // 에러 발생 시 대체 구체 생성
+                const geometry = new THREE.SphereGeometry(GAME_CONFIG.PLAYER.RADIUS, 32, 32);
+                const material = new THREE.MeshStandardMaterial({ color: GAME_CONFIG.PLAYER.COLOR });
+                const sphere = new THREE.Mesh(geometry, material);
+                sphere.castShadow = true;
+                this.mesh.add(sphere);
+            }
+        );
 
         this.targetPosition = this.mesh.position.clone();
 
@@ -55,6 +104,10 @@ export class Player {
         if (distance > GAME_CONFIG.PLAYER.SPEED) {
             this.moveDirection.subVectors(this.targetPosition, this.mesh.position).normalize();
             this.mesh.position.addScaledVector(this.moveDirection, GAME_CONFIG.PLAYER.SPEED);
+
+            // Rotate player to face movement direction
+            const lookTarget = new THREE.Vector3().copy(this.mesh.position).add(this.moveDirection);
+            this.mesh.lookAt(lookTarget);
         } else {
             this.mesh.position.copy(this.targetPosition);
         }

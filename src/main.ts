@@ -45,6 +45,7 @@ class Game {
         // Update Logic
         this.player.update();
         this.cameraManager.update(this.player.mesh.position);
+        this.sceneManager.update(this.player.mesh.position);
 
         // Render
         this.renderer.render(this.sceneManager.scene, this.cameraManager.camera);

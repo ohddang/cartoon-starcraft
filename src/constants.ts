@@ -6,6 +6,9 @@ export const GAME_CONFIG = {
         NEAR: 0.1,
         FAR: 1000,
         OFFSET: new THREE.Vector3(15, 15, 15),
+        MIN_ZOOM: 5,
+        MAX_ZOOM: 40,
+        ZOOM_SPEED: 0.05,
     },
     PLAYER: {
         SPEED: 0.15,
